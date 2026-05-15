@@ -1,0 +1,11 @@
+*.docx
+*.doc
+*.env
+.env*
+!.env.example
+!n8n/.env.example
+_tmp_docx_extract_*/
+n8n/.n8n/
+postgres-data/
+redis-data/
+*.log

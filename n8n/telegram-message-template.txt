@@ -1,0 +1,10 @@
+=== AUTOMATED SECURITY ALERT - SOC RESPONSE SYSTEM ===
+BLOCKED IP   : {{ $('Edit Fields').item.json.attacker_ip }}
+TARGET       : {{ $('Edit Fields').item.json.target_ip }}
+ACTION TAKEN : IP blocked on pfSense DMZ interface (opt1)
+
+--- AI ANALYSIS REPORT ---
+{{ $('NVIDIA expert').item.json.choices[0].message.content }}
+
+=== END OF REPORT ===
+

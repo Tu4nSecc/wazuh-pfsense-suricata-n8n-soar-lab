@@ -1,0 +1,23 @@
+{
+  "_source": {
+    "rule": {
+      "level": 10,
+      "description": "NETMON WINDOWS-AD DOS/FLOOD: TCP connection exhaustion against RPC endpoint mapper"
+    },
+    "data": {
+      "srcip": "172.16.1.10",
+      "dstip": "192.168.10.10",
+      "srcport": "51524",
+      "dstport": "135",
+      "suricata": {
+        "sid": "1:4000090:2",
+        "msg": "WINDOWS-AD TCP connection exhaustion against RPC endpoint mapper"
+      }
+    },
+    "agent": {
+      "name": "pfsense",
+      "ip": "192.168.10.1"
+    }
+  }
+}
+

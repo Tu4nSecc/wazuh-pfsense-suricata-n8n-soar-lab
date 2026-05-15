@@ -1,0 +1,26 @@
+<decoder name="suricata-pfsense">
+  <program_name>^suricata</program_name>
+</decoder>
+
+<decoder name="suricata-pfsense-alert">
+  <parent>suricata-pfsense</parent>
+  <regex type="pcre2">\[\*\*\] \[(\d+:\d+:\d+)\] (.+?) \[\*\*\].*?\{(\w+)\} (\d+\.\d+\.\d+\.\d+):(\d+) -> (\d+\.\d+\.\d+\.\d+):(\d+)</regex>
+  <order>suricata.sid, suricata.msg, proto, srcip, srcport, dstip, dstport</order>
+</decoder>
+
+<decoder name="pfsense-filterlog">
+  <prematch>filterlog</prematch>
+</decoder>
+
+<decoder name="pfsense-dhcp">
+  <prematch>dhcpd</prematch>
+</decoder>
+
+<decoder name="pfsense-openvpn">
+  <prematch>openvpn</prematch>
+</decoder>
+
+<decoder name="pfsense-php">
+  <prematch>php:</prematch>
+</decoder>
+

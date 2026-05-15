@@ -1,0 +1,119 @@
+<group name="pfsense,suricata,ids,windows_ad,netmon,soar,">
+
+  <!--
+    DEMO CATCH-ALL:
+    Bất kỳ log nào decode bằng suricata-pfsense đều tối thiểu level 8.
+    Mục tiêu: toàn bộ 100 kịch bản SID 4000001-4000100 đều đủ điều kiện gửi n8n.
+  -->
+  <rule id="100050" level="8">
+    <decoded_as>suricata-pfsense</decoded_as>
+    <description>NETMON WINDOWS-AD Suricata alert from pfSense</description>
+    <group>pfsense,suricata,ids,windows_ad,netmon,soar_send,</group>
+  </rule>
+
+  <!-- Recon / Enumeration: level 8 -->
+  <rule id="100060" level="8">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000001|4000002|4000003|4000004|4000005|4000006|4000007|4000008|4000009|4000010|4000021|4000022|4000023|4000024|4000025|4000028|4000030|4000031|4000041|4000042|4000043|4000051|4000061|4000064|4000065|4000068|4000069|4000072|4000073|4000074|4000081):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD RECON: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,recon,scanning,soar_send,</group>
+  </rule>
+
+  <!-- Policy / Exfil / Suspicious use: level 10 -->
+  <rule id="100061" level="10">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000044|4000066|4000067|4000082):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD POLICY VIOLATION: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,policy_violation,exfiltration,soar_send,</group>
+  </rule>
+
+  <!-- Web / IIS attacks: level 10 -->
+  <rule id="100062" level="10">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000055|4000056|4000057|4000058|4000059|4000060):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD WEB/IIS ATTACK: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,web_attack,iis_attack,soar_send,</group>
+  </rule>
+
+  <!-- DoS / Flood / Volumetric: level 10 -->
+  <rule id="100063" level="10">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000029|4000038|4000040|4000045|4000053|4000063|4000070|4000079|4000080|4000083|4000084|4000085|4000086|4000087|4000088|4000089|4000090):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD DOS/FLOOD: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,dos,ddos,flood,soar_send,</group>
+  </rule>
+
+  <!-- Attempted Admin / Lateral Movement / AD attack: level 11 -->
+  <rule id="100064" level="11">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000011|4000012|4000013|4000014|4000015|4000016|4000017|4000018|4000019|4000020|4000026|4000027|4000032|4000033|4000034|4000035|4000039|4000046|4000047|4000052|4000054|4000071|4000075|4000076|4000077|4000078|4000097|4000098|4000099):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD ADMIN/LATERAL MOVEMENT: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,attempted_admin,lateral_movement,privilege_access,soar_send,</group>
+  </rule>
+
+  <!-- Malware / Post-exploitation / C2: level 13 -->
+  <rule id="100065" level="13">
+    <if_sid>100050</if_sid>
+    <regex type="pcre2">\[1:(?:4000036|4000037|4000048|4000049|4000050|4000062|4000091|4000092|4000093|4000094|4000095|4000096|4000100):[0-9]+\]</regex>
+    <description>NETMON WINDOWS-AD MALWARE/POST-EXPLOITATION: $(full_log)</description>
+    <group>pfsense,suricata,ids,windows_ad,malware,trojan_activity,post_exploitation,c2,critical,soar_send,</group>
+  </rule>
+
+</group>
+
+<group name="windows,sysmon,">
+  <rule id="100080" level="13">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.commandLine">mimikatz|sekurlsa|privilege::debug</field>
+    <description>CRITICAL: Mimikatz Malware/HackTool detected on $(win.eventdata.parentImage)</description>
+    <mitre>
+      <id>T1003</id>
+    </mitre>
+  </rule>
+</group>
+
+<group name="noise_reduction,">
+  <rule id="100090" level="5">
+    <if_sid>92201</if_sid>
+    <match>powershell.exe|PowerShell</match>
+    <description>Tuned: PowerShell created a new scripting file under Temp folder</description>
+  </rule>
+  <rule id="100091" level="5">
+    <if_sid>19014</if_sid>
+    <match>Benchmark</match>
+    <description>Tuned: CIS Microsoft Windows Server Benchmark failed</description>
+  </rule>
+  <rule id="100092" level="5">
+    <if_sid>60602</if_sid>
+    <match>error</match>
+    <description>Tuned: Windows application error event</description>
+  </rule>
+  <rule id="100093" level="5">
+    <if_sid>5104</if_sid>
+    <match>promiscuous</match>
+    <description>Tuned: Interface entered in promiscuous (sniffing) mode</description>
+  </rule>
+  <rule id="100094" level="5">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image">cleanmgr\.exe</field>
+    <description>Tuned: Windows cleanmgr.exe dropping temp files (False Positive)</description>
+  </rule>
+  <rule id="100095" level="5">
+    <if_sid>19005</if_sid>
+    <field name="sca.type">summary</field>
+    <description>Tuned: Mute SCA summary for SOAR</description>
+  </rule>
+
+  <rule id="100096" level="5">
+    <if_sid>23503,23504,23505,23506</if_sid>
+    <field name="vulnerability.cve">\.+</field>
+    <description>Tuned: Mute Vulnerability Detector for SOAR</description>
+  </rule>
+
+  <rule id="100097" level="5">
+    <if_sid>521</if_sid>
+    <match>hidden from /proc</match>
+    <description>Tuned: Mute Rootcheck false positive (short-lived process)</description>
+  </rule>
+</group>
+

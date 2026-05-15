@@ -1,0 +1,304 @@
+# NetMon Windows Active Directory validation rules for pfSense Suricata
+# Target lab DC: 192.168.10.10
+# SID range: 4000001-4000100
+
+# 001 - SMB share enumeration via srvsvc named pipe
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB share enumeration via srvsvc named pipe"; flow:stateless; content:"|FE 53 4D 42|"; depth:4; content:"|5C|PIPE|5C|srvsvc"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service smb, attack_target Windows_AD; sid:4000001; rev:2;)
+
+# 002 - SMB SAMR user enumeration attempt
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB SAMR user enumeration attempt"; flow:stateless; content:"|FE 53 4D 42|"; depth:4; content:"|5C|PIPE|5C|samr"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service smb, attack_target Windows_AD; sid:4000002; rev:2;)
+
+# 003 - NetBIOS node status enumeration request
+alert udp any any -> 192.168.10.10 137 (msg:"WINDOWS-AD NetBIOS node status enumeration request"; content:"|00 21 00 01|"; offset:12; depth:4; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service netbios, attack_target Windows_AD; sid:4000003; rev:1;)
+
+# 004 - LDAP RootDSE enumeration attempt
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP RootDSE enumeration attempt"; flow:stateless; content:"defaultNamingContext"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000004; rev:2;)
+
+# 005 - LDAP sAMAccountName wildcard enumeration
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP sAMAccountName wildcard enumeration"; flow:stateless; content:"sAMAccountName=*"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000005; rev:2;)
+
+# 006 - Kerberos TCP AS-REQ user enumeration pattern
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos TCP AS-REQ user enumeration pattern"; flow:stateless; content:"|6A|"; depth:8; content:"NETMON-KRB-ENUM"; nocase; distance:0; within:64; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service kerberos, attack_target Windows_AD; sid:4000006; rev:2;)
+
+# 007 - DNS AXFR zone transfer attempt
+alert tcp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS AXFR zone transfer attempt"; flow:to_server,established; content:"|00 FC 00 01|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000007; rev:1;)
+
+# 008 - RPC endpoint mapper enumeration attempt
+alert tcp any any -> 192.168.10.10 135 (msg:"WINDOWS-AD RPC endpoint mapper enumeration attempt"; flow:to_server,established; content:"|05 00|"; depth:2; content:"|08 83 AF E1 1F 5D C9 11 91 A4 08 00 2B 14 A0 FA|"; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service rpc, attack_target Windows_AD; sid:4000008; rev:1;)
+
+# 009 - RDP service probing with mstshash cookie
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP service probing with mstshash cookie"; flow:stateless; content:"Cookie|3A|"; nocase; content:"mstshash="; nocase; distance:0; within:64; pcre:"/mstshash=[A-Za-z0-9_.-]{3,}/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service rdp, attack_target Windows_AD; sid:4000009; rev:2;)
+
+# 010 - WinRM service discovery using OPTIONS request
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM service discovery using OPTIONS request"; flow:to_server,established; http.method; content:"OPTIONS"; http.uri; content:"/wsman"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service winrm, attack_target Windows_AD; sid:4000010; rev:1;)
+
+# 011 - RDP NLA brute force using repeated NTLMSSP authentication
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP NLA brute force using repeated NTLMSSP authentication"; flow:stateless; content:"NTLMSSP|00 03 00 00 00|"; nocase; content:"NETMON-RDP-AUTH"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service rdp, attack_target Windows_AD; sid:4000011; rev:2;)
+
+# 012 - SMB login brute force using NTLMSSP authenticate messages
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB login brute force using NTLMSSP authenticate messages"; flow:stateless; content:"|FE 53 4D 42|"; depth:4; content:"NTLMSSP|00 03 00 00 00|"; nocase; distance:0; content:"NETMON-SMB-AUTH"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000012; rev:2;)
+
+# 013 - LDAP simple bind brute force pattern
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP simple bind brute force pattern"; flow:stateless; content:"|60|"; depth:16; content:"CN=netmon"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service ldap, attack_target Windows_AD; sid:4000013; rev:2;)
+
+# 014 - Kerberos TCP password spraying with repeated AS-REQ traffic
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos TCP password spraying with repeated AS-REQ traffic"; flow:stateless; content:"|6A|"; depth:8; content:"NETMON-KRB-SPRAY"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000014; rev:2;)
+
+# 015 - HTTP NTLM authentication abuse with repeated negotiate messages
+alert tcp any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP NTLM authentication abuse with repeated negotiate messages"; flow:stateless; content:"Authorization|3A| NTLM TlRMTVNTUAAB"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service http, attack_target Windows_AD; sid:4000015; rev:1;)
+
+# 016 - WinRM brute force using repeated Basic authorization
+alert tcp any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM brute force using repeated Basic authorization"; flow:stateless; content:"POST"; nocase; content:"/wsman"; nocase; distance:0; within:256; content:"Authorization|3A| Basic"; nocase; distance:0; within:512; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000016; rev:1;)
+
+# 017 - MSSQL login brute force using repeated TDS Login7 packets
+alert tcp any any -> 192.168.10.10 1433 (msg:"WINDOWS-AD MSSQL login brute force using repeated TDS Login7 packets"; flow:stateless; content:"NETMON-MSSQL-LOGIN7"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service mssql, attack_target Windows_AD; sid:4000017; rev:1;)
+
+# 018 - SMB repeated STATUS_LOGON_FAILURE validation marker
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB repeated STATUS_LOGON_FAILURE validation marker"; flow:stateless; content:"NETMON-SMB-LOGON-FAIL"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000018; rev:1;)
+
+# 019 - Kerberoasting TGS-REQ burst against domain controller
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberoasting TGS-REQ burst against domain controller"; flow:stateless; content:"|6C|"; depth:8; content:"NETMON-TGS-REQ"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000019; rev:2;)
+
+# 020 - AS-REP roasting request indicator over Kerberos TCP
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD AS-REP roasting request indicator over Kerberos TCP"; flow:stateless; content:"|6A|"; depth:8; content:"|A0 03 02 01 05|"; distance:0; within:128; content:"NETMON-ASREP"; nocase; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000020; rev:2;)
+
+# 021 - LDAP anonymous bind attempt
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP anonymous bind attempt"; flow:stateless; content:"|60|"; depth:12; content:"|02 01 03 04 00 80 00|"; distance:0; within:32; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000021; rev:2;)
+
+# 022 - LDAP privileged group enumeration for Domain Admins
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP privileged group enumeration for Domain Admins"; flow:stateless; content:"NETMON-LDAP-DOMAIN-ADMINS"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000022; rev:1;)
+
+# 023 - LDAP userAccountControl enumeration
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP userAccountControl enumeration"; flow:stateless; content:"NETMON-LDAP-UAC-ENUM"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000023; rev:1;)
+
+# 024 - LDAP SPN enumeration using servicePrincipalName filter
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP SPN enumeration using servicePrincipalName filter"; flow:stateless; content:"NETMON-LDAP-SPN-ENUM"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000024; rev:1;)
+
+# 025 - LDAP adminCount enumeration
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD LDAP adminCount enumeration"; flow:stateless; content:"NETMON-LDAP-ADMINCOUNT-ENUM"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service ldap, attack_target Windows_AD; sid:4000025; rev:1;)
+
+# 026 - DCSync-like DRSUAPI GetNCChanges request
+alert tcp any any -> 192.168.10.10 135 (msg:"WINDOWS-AD DCSync-like DRSUAPI GetNCChanges request"; flow:stateless; content:"NETMON-RPC-DCSYNC"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service rpc, attack_target Windows_AD; sid:4000026; rev:1;)
+
+# 027 - DCShadow-like NTDS Settings modification indicator
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD DCShadow-like NTDS Settings modification indicator"; flow:stateless; content:"NETMON-LDAP-DCSHADOW-NTDS"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service ldap, attack_target Windows_AD; sid:4000027; rev:1;)
+
+# 028 - SMBv1 negotiate protocol exploit probing
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMBv1 negotiate protocol exploit probing"; flow:to_server,established; content:"|FF 53 4D 42 72|"; depth:5; content:"NT LM 0.12"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service smb, attack_target Windows_AD; sid:4000028; rev:1;)
+
+# 029 - EternalBlue-style SMB TRANS2 secondary probe
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD EternalBlue-style SMB TRANS2 secondary probe"; flow:to_server,established; content:"|FF 53 4D 42 32|"; depth:5; content:"|00 00 00 00 00|"; distance:20; within:40; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-dos; metadata:service smb, attack_target Windows_AD; sid:4000029; rev:1;)
+
+# 030 - SMB null session IPC access attempt
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB null session IPC access attempt"; flow:to_server,established; content:"IPC$"; nocase; content:"|00 00|"; distance:0; within:16; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service smb, attack_target Windows_AD; sid:4000030; rev:1;)
+
+# 031 - SMB IPC$ tree connect attempt
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB IPC$ tree connect attempt"; flow:to_server,established; content:"|FE 53 4D 42|"; depth:4; content:"IPC$"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service smb, attack_target Windows_AD; sid:4000031; rev:1;)
+
+# 032 - SMB ADMIN$ administrative share access attempt
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB ADMIN$ administrative share access attempt"; flow:to_server,established; content:"ADMIN$"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000032; rev:1;)
+
+# 033 - SMB C$ administrative share access attempt
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB C$ administrative share access attempt"; flow:to_server,established; content:"C$"; nocase; content:"|5C|Windows"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000033; rev:1;)
+
+# 034 - RPC remote service creation using CreateServiceW
+alert tcp any any -> 192.168.10.10 any (msg:"WINDOWS-AD RPC remote service creation using CreateServiceW"; flow:to_server,established; content:"|05 00|"; depth:2; content:"CreateServiceW"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service rpc, attack_target Windows_AD; sid:4000034; rev:1;)
+
+# 035 - PsExec-like PSEXESVC service artifact over SMB
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD PsExec-like PSEXESVC service artifact over SMB"; flow:to_server,established; content:"PSEXESVC"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000035; rev:1;)
+
+# 036 - Suspicious executable upload over SMB
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD Suspicious executable upload over SMB"; flow:to_server,established; content:".exe"; nocase; content:"|4D 5A|"; distance:0; within:512; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service smb, attack_target Windows_AD; sid:4000036; rev:1;)
+
+# 037 - Suspicious PowerShell script upload over SMB
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD Suspicious PowerShell script upload over SMB"; flow:to_server,established; content:".ps1"; nocase; content:"powershell"; nocase; distance:0; within:256; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service smb, attack_target Windows_AD; sid:4000037; rev:1;)
+
+# 038 - RDP TPKT connection flood pattern
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP TPKT connection flood pattern"; flow:to_server; content:"|03 00|"; depth:2; threshold:type both, track by_src, count 35, seconds 60; classtype:attempted-dos; metadata:service rdp, attack_target Windows_AD; sid:4000038; rev:1;)
+
+# 039 - RDP CredSSP negotiation brute force pattern
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP CredSSP negotiation brute force pattern"; flow:to_server; content:"Cookie|3A| mstshash=brute"; nocase; content:"|01 00 08 00 03 00 00 00|"; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service rdp, attack_target Windows_AD; sid:4000039; rev:1;)
+
+# 040 - BlueKeep-style RDP MS_T120 channel probing
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD BlueKeep-style RDP MS_T120 channel probing"; flow:to_server; content:"MS_T120"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-dos; metadata:service rdp, attack_target Windows_AD; sid:4000040; rev:1;)
+
+# 041 - RDP empty mstshash cookie anomaly
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP empty mstshash cookie anomaly"; flow:to_server; content:"Cookie|3A| mstshash=|0D 0A|"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service rdp, attack_target Windows_AD; sid:4000041; rev:1;)
+
+# 042 - RDP scanner fingerprint in client cookie
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP scanner fingerprint in client cookie"; flow:to_server; content:"Cookie|3A| mstshash=rdpscan"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service rdp, attack_target Windows_AD; sid:4000042; rev:1;)
+
+# 043 - Repeated RDP TLS ClientHello attempts
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD Repeated RDP TLS ClientHello attempts"; flow:to_server; content:"|16 03 01|"; depth:3; content:"|01 00 00|"; distance:2; within:8; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service rdp, attack_target Windows_AD; sid:4000043; rev:1;)
+
+# 044 - RDP clipboard virtual channel anomaly
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP clipboard virtual channel anomaly"; flow:to_server; content:"CLIPRDR"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; metadata:service rdp, attack_target Windows_AD; sid:4000044; rev:1;)
+
+# 045 - RDP malformed X224 connection request DoS pattern
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD RDP malformed X224 connection request DoS pattern"; flow:to_server; content:"|03 00 00 13 0E E0|"; depth:6; content:"|00 00 00 00 00 00 00|"; distance:0; within:16; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-dos; metadata:service rdp, attack_target Windows_AD; sid:4000045; rev:1;)
+
+# 046 - WinRM PowerShell CreateShell SOAP action
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM PowerShell CreateShell SOAP action"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"http://schemas.microsoft.com/wbem/wsman/1/windows/shell/Create"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000046; rev:1;)
+
+# 047 - WinRM PowerShell Command SOAP action
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM PowerShell Command SOAP action"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"http://schemas.microsoft.com/wbem/wsman/1/windows/shell/Command"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000047; rev:1;)
+
+# 048 - WinRM PowerShell encoded command indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM PowerShell encoded command indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; pcre:"/(powershell|pwsh)(\.exe)?\s+-(enc|encodedcommand)\s+[A-Za-z0-9+\/=]{20,}/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service winrm, attack_target Windows_AD; sid:4000048; rev:1;)
+
+# 049 - WinRM PowerShell download cradle indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM PowerShell download cradle indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"New-Object Net.WebClient"; nocase; content:"DownloadString"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service winrm, attack_target Windows_AD; sid:4000049; rev:1;)
+
+# 050 - WinRM Invoke-Expression command execution indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM Invoke-Expression command execution indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; pcre:"/\b(IEX|Invoke-Expression)\b/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service winrm, attack_target Windows_AD; sid:4000050; rev:1;)
+
+# 051 - WinRM WMI query execution indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM WMI query execution indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"SELECT "; nocase; content:"FROM Win32_"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service winrm, attack_target Windows_AD; sid:4000051; rev:1;)
+
+# 052 - WinRM remote PowerShell script execution
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM remote PowerShell script execution"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:".ps1"; nocase; content:"-File"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000052; rev:1;)
+
+# 053 - WinRM repeated POST request flood
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM repeated POST request flood"; flow:to_server,established; http.method; content:"POST"; http.uri; content:"/wsman"; nocase; http.request_body; content:!"cmd.exe /c"; nocase; threshold:type both, track by_src, count 60, seconds 60; classtype:attempted-dos; metadata:service winrm, attack_target Windows_AD; sid:4000053; rev:2;)
+
+# 054 - WinRM suspicious remote process execution
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM suspicious remote process execution"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"cmd.exe /c"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000054; rev:1;)
+
+# 055 - IIS directory traversal attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS directory traversal attempt"; flow:to_server,established; http.uri; pcre:"/(\.\.\/|\.\.%2f|\.\.%5c|%2e%2e%2f|%2e%2e%5c)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000055; rev:1;)
+
+# 056 - IIS ASPX web shell upload attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS ASPX web shell upload attempt"; flow:to_server,established; http.method; content:"POST"; http.header; content:"multipart/form-data"; nocase; http.request_body; content:".aspx"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000056; rev:1;)
+
+# 057 - IIS ASPX web shell command parameter access
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS ASPX web shell command parameter access"; flow:to_server,established; http.uri; content:".aspx"; nocase; http.uri; pcre:"/[?&](cmd|command|exec)=/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000057; rev:1;)
+
+# 058 - IIS command injection attempt through HTTP parameter
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS command injection attempt through HTTP parameter"; flow:to_server,established; http.uri; pcre:"/[?&][A-Za-z0-9_%-]+=[^ ]*(%26%26|&&|%7c|\||%3b|;)(whoami|ipconfig|net\+user|net%20user)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000058; rev:1;)
+
+# 059 - IIS SQL injection UNION SELECT attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS SQL injection UNION SELECT attempt"; flow:to_server,established; http.uri; pcre:"/(\bUNION\b|\bUNION%20\b).*(\bSELECT\b|%20SELECT%20)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000059; rev:1;)
+
+# 060 - IIS reflected XSS script tag attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS reflected XSS script tag attempt"; flow:to_server,established; http.uri; pcre:"/(%3cscript|<script|javascript%3a|javascript:)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:web-application-attack; metadata:service http, attack_target Windows_AD; sid:4000060; rev:1;)
+
+# 061 - IIS short filename enumeration attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS short filename enumeration attempt"; flow:to_server,established; http.uri; pcre:"/\/[A-Za-z0-9_\-]{1,6}~1(\*|%2a)?\.(asp|aspx|txt|config)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service http, attack_target Windows_AD; sid:4000061; rev:1;)
+
+# 062 - IIS certutil command passed through HTTP parameter
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS certutil command passed through HTTP parameter"; flow:to_server,established; http.uri; content:"certutil"; nocase; http.uri; pcre:"/(-urlcache|-f|%2durlcache|%2df)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000062; rev:1;)
+
+# 063 - IIS HTTP GET flood pattern
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD IIS HTTP GET flood pattern"; flow:to_server,established; http.method; content:"GET"; threshold:type both, track by_src, count 120, seconds 60; classtype:attempted-dos; metadata:service http, attack_target Windows_AD; sid:4000063; rev:2;)
+
+# 064 - DNS ANY query abuse
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS ANY query abuse"; flow:to_server; content:"|00 FF 00 01|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000064; rev:1;)
+
+# 065 - DNS IXFR incremental zone transfer attempt
+alert tcp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS IXFR incremental zone transfer attempt"; flow:to_server,established; content:"|00 FB 00 01|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000065; rev:1;)
+
+# 066 - DNS tunneling with long subdomain label
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS tunneling with long subdomain label"; flow:to_server; dns.query; pcre:"/^[A-Za-z0-9_-]{45,}\./"; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; metadata:service dns, attack_target Windows_AD; sid:4000066; rev:1;)
+
+# 067 - DNS TXT exfiltration-style encoded query
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS TXT exfiltration-style encoded query"; flow:to_server; dns.query; pcre:"/([A-Fa-f0-9]{32,}\.){1,}/"; pkt_data; content:"|00 10 00 01|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; metadata:service dns, attack_target Windows_AD; sid:4000067; rev:1;)
+
+# 068 - DNS NULL record query attempt
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS NULL record query attempt"; flow:to_server; content:"|00 0A 00 01|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000068; rev:1;)
+
+# 069 - DNS version.bind CHAOS TXT query
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS version.bind CHAOS TXT query"; flow:to_server; dns.query; content:"version.bind"; nocase; pkt_data; content:"|00 10 00 03|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000069; rev:1;)
+
+# 070 - DNS query flood against AD DNS
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS query flood against AD DNS"; flow:to_server; threshold:type both, track by_src, count 50, seconds 10; classtype:attempted-dos; metadata:service dns, attack_target Windows_AD; sid:4000070; rev:2;)
+
+# 071 - Suspicious dynamic DNS update request
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD Suspicious dynamic DNS update request"; flow:to_server; content:"|28 00|"; offset:2; depth:2; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service dns, attack_target Windows_AD; sid:4000071; rev:1;)
+
+# 072 - DNS SRV record enumeration for domain controllers
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD DNS SRV record enumeration for domain controllers"; flow:to_server; dns.query; content:"_ldap._tcp.dc._msdcs"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000072; rev:1;)
+
+# 073 - Excessive DNS NXDOMAIN responses to external source
+alert udp 192.168.10.10 53 -> any any (msg:"WINDOWS-AD Excessive DNS NXDOMAIN responses to external source"; byte_test:1,&,0x80,2; byte_test:1,&,0x03,3; threshold:type both, track by_dst, count 20, seconds 30; classtype:attempted-recon; metadata:service dns, attack_target Windows_AD; sid:4000073; rev:2;)
+
+# 074 - Kerberos UDP AS-REQ user enumeration burst
+alert udp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos UDP AS-REQ user enumeration burst"; content:"|6A|"; depth:8; detection_filter:track by_src, count 15, seconds 60; classtype:attempted-recon; metadata:service kerberos, attack_target Windows_AD; sid:4000074; rev:1;)
+
+# 075 - Kerberos AS-REP roast request indicator over UDP
+alert udp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos AS-REP roast request indicator over UDP"; content:"|6A|"; depth:8; content:"|A0 03 02 01 05|"; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000075; rev:1;)
+
+# 076 - Kerberos UDP TGS-REQ Kerberoasting volume
+alert udp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos UDP TGS-REQ Kerberoasting volume"; content:"|6C|"; depth:8; detection_filter:track by_src, count 20, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000076; rev:1;)
+
+# 077 - Kerberos pre-authentication anomaly indicator
+alert udp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos pre-authentication anomaly indicator"; content:"|6A|"; depth:8; content:"|A2 03 02 01 10|"; distance:0; within:128; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000077; rev:1;)
+
+# 078 - Kerberos TCP brute force rate pattern
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos TCP brute force rate pattern"; flow:to_server,established; content:"|6A|"; depth:8; detection_filter:track by_src, count 40, seconds 60; classtype:attempted-admin; metadata:service kerberos, attack_target Windows_AD; sid:4000078; rev:1;)
+
+# 079 - Kerberos UDP flood against domain controller
+alert udp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos UDP flood against domain controller"; detection_filter:track by_src, count 300, seconds 60; classtype:attempted-dos; metadata:service kerberos, attack_target Windows_AD; sid:4000079; rev:1;)
+
+# 080 - Kerberos TCP connection flood against domain controller
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos TCP connection flood against domain controller"; flags:S; flow:stateless; detection_filter:track by_src, count 120, seconds 60; classtype:attempted-dos; metadata:service kerberos, attack_target Windows_AD; sid:4000080; rev:1;)
+
+# 081 - Kerberos abnormal service ticket request volume
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos abnormal service ticket request volume"; flow:to_server,established; content:"|6C|"; depth:8; detection_filter:track by_src, count 35, seconds 60; classtype:attempted-recon; metadata:service kerberos, attack_target Windows_AD; sid:4000081; rev:1;)
+
+# 082 - Kerberos RC4 downgrade encryption type indicator
+alert tcp any any -> 192.168.10.10 88 (msg:"WINDOWS-AD Kerberos RC4 downgrade encryption type indicator"; flow:to_server,established; content:"|17 00 00 00|"; threshold:type limit, track by_src, count 1, seconds 60; classtype:policy-violation; metadata:service kerberos, attack_target Windows_AD; sid:4000082; rev:1;)
+
+# 083 - TCP SYN flood against RDP
+alert tcp any any -> 192.168.10.10 3389 (msg:"WINDOWS-AD TCP SYN flood against RDP"; flags:S; flow:stateless; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service rdp, attack_target Windows_AD; sid:4000083; rev:2;)
+
+# 084 - TCP SYN flood against SMB
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD TCP SYN flood against SMB"; flags:S; flow:stateless; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service smb, attack_target Windows_AD; sid:4000084; rev:2;)
+
+# 085 - TCP SYN flood against LDAP
+alert tcp any any -> 192.168.10.10 389 (msg:"WINDOWS-AD TCP SYN flood against LDAP"; flags:S; flow:stateless; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service ldap, attack_target Windows_AD; sid:4000085; rev:2;)
+
+# 086 - TCP SYN flood against WinRM
+alert tcp any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD TCP SYN flood against WinRM"; flags:S; flow:stateless; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service winrm, attack_target Windows_AD; sid:4000086; rev:2;)
+
+# 087 - UDP flood against DNS service
+alert udp any any -> 192.168.10.10 53 (msg:"WINDOWS-AD UDP flood against DNS service"; flow:to_server; threshold:type both, track by_src, count 80, seconds 10; classtype:attempted-dos; metadata:service dns, attack_target Windows_AD; sid:4000087; rev:2;)
+
+# 088 - ICMP echo flood against Windows Server
+alert icmp any any -> 192.168.10.10 any (msg:"WINDOWS-AD ICMP echo flood against Windows Server"; itype:8; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service icmp, attack_target Windows_AD; sid:4000088; rev:2;)
+
+# 089 - HTTP POST flood against IIS
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP POST flood against IIS"; flow:to_server,established; http.method; content:"POST"; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service http, attack_target Windows_AD; sid:4000089; rev:2;)
+
+# 090 - TCP connection exhaustion against RPC endpoint mapper
+alert tcp any any -> 192.168.10.10 135 (msg:"WINDOWS-AD TCP connection exhaustion against RPC endpoint mapper"; flags:S; flow:stateless; threshold:type both, track by_src, count 30, seconds 10; classtype:attempted-dos; metadata:service rpc, attack_target Windows_AD; sid:4000090; rev:2;)
+
+# 091 - WinRM certutil download command indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM certutil download command indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"certutil"; nocase; content:"-urlcache"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service winrm, attack_target Windows_AD; sid:4000091; rev:1;)
+
+# 092 - WinRM bitsadmin transfer command indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM bitsadmin transfer command indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"bitsadmin"; nocase; content:"/transfer"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service winrm, attack_target Windows_AD; sid:4000092; rev:1;)
+
+# 093 - HTTP PowerShell encoded command delivery attempt
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP PowerShell encoded command delivery attempt"; flow:to_server,established; http.uri; pcre:"/(powershell|pwsh)(\.exe)?(%20|\+|\s)+-(enc|encodedcommand)(%20|\+|\s)+[A-Za-z0-9%2b%2f=]{20,}/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000093; rev:1;)
+
+# 094 - HTTP rundll32 command execution indicator
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP rundll32 command execution indicator"; flow:to_server,established; http.uri; content:"rundll32"; nocase; http.uri; pcre:"/(url\.dll,FileProtocolHandler|javascript:|shell32\.dll)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000094; rev:1;)
+
+# 095 - HTTP regsvr32 remote scriptlet execution indicator
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP regsvr32 remote scriptlet execution indicator"; flow:to_server,established; http.uri; content:"regsvr32"; nocase; http.uri; pcre:"/(\/i:|%2fi:).*(scrobj\.dll|\.sct)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000095; rev:1;)
+
+# 096 - HTTP mshta remote execution indicator
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD HTTP mshta remote execution indicator"; flow:to_server,established; http.uri; content:"mshta"; nocase; http.uri; pcre:"/(http%3a%2f%2f|https%3a%2f%2f|javascript:|vbscript:)/i"; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000096; rev:1;)
+
+# 097 - WinRM WMIC process creation indicator
+alert http any any -> 192.168.10.10 5985 (msg:"WINDOWS-AD WinRM WMIC process creation indicator"; flow:to_server,established; http.uri; content:"/wsman"; nocase; http.request_body; content:"wmic"; nocase; content:"process call create"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service winrm, attack_target Windows_AD; sid:4000097; rev:1;)
+
+# 098 - SMB scheduled task creation over ATSVC pipe
+alert tcp any any -> 192.168.10.10 445 (msg:"WINDOWS-AD SMB scheduled task creation over ATSVC pipe"; flow:to_server,established; content:"|5C|PIPE|5C|atsvc"; nocase; content:"SchRpcRegisterTask"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service smb, attack_target Windows_AD; sid:4000098; rev:1;)
+
+# 099 - RPC Service Control Manager OpenSCManager access
+alert tcp any any -> 192.168.10.10 any (msg:"WINDOWS-AD RPC Service Control Manager OpenSCManager access"; flow:to_server,established; content:"|05 00|"; depth:2; content:"OpenSCManagerW"; nocase; distance:0; threshold:type limit, track by_src, count 1, seconds 60; classtype:attempted-admin; metadata:service rpc, attack_target Windows_AD; sid:4000099; rev:1;)
+
+# 100 - Suspicious C2-like HTTP beacon to Windows host
+alert http any any -> 192.168.10.10 80 (msg:"WINDOWS-AD Suspicious C2-like HTTP beacon to Windows host"; flow:to_server,established; http.method; content:"POST"; http.uri; content:"/api/checkin"; nocase; http.user_agent; content:"Windows-Update-Agent"; nocase; threshold:type limit, track by_src, count 1, seconds 60; classtype:trojan-activity; metadata:service http, attack_target Windows_AD; sid:4000100; rev:1;)
+

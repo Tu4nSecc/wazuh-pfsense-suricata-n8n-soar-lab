@@ -1,0 +1,8 @@
+<!-- Add this block inside /var/ossec/etc/ossec.conf on the Wazuh Manager. -->
+<integration>
+  <name>custom-webhook</name>
+  <hook_url>http://N8N_HOST:5050/webhook/wazuh-alert</hook_url>
+  <level>8</level>
+  <alert_format>json</alert_format>
+</integration>
+
